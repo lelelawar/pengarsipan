@@ -14,6 +14,10 @@ diringkas di `docs/architecture.md`; skema ada di `docs/database.md`.
   sehari-hari. Gemini hanya menerima kalimat tersebut dan mengembalikan
   parameter JSON terbatas; Laravel memvalidasinya lalu mencari arsip aktif
   memakai Eloquent. Metadata arsip dan dokumen tidak dikirim ke Gemini.
+- **AI Document Summary:** pengguna login yang berhak melihat arsip dapat
+  meminta ringkasan PDF berbasis teks melalui endpoint POST. Teks hasil
+  ekstraksi dikirim ke Gemini hanya saat diminta; ringkasan tidak disimpan.
+  PDF hasil scan belum didukung.
 - **Edit arsip:** User hanya dapat mengedit arsip yang dibuatnya sendiri;
   Admin dapat mengedit semua arsip.
 - **Hapus arsip:** hanya Admin. Hapus biasa memindahkan arsip ke Sampah melalui

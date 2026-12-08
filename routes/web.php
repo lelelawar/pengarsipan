@@ -34,6 +34,10 @@ Route::middleware('auth')->group(function () {
         ->middleware('throttle:5,1')
         ->name('arsip.pencarian-cerdas');
 
+    Route::post('arsip/{arsip}/ringkasan-ai', [ArsipController::class, 'ringkasanAi'])
+        ->middleware('throttle:5,1')
+        ->name('arsip.ringkasan-ai');
+
     // Pratinjau dan unduh file (semua user login)
     Route::get('arsip/{arsip}/preview', [ArsipController::class, 'preview'])->name('arsip.preview');
     Route::get('arsip/{arsip}/download', [ArsipController::class, 'download'])->name('arsip.download');

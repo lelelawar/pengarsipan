@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\ActivityLog;
 use App\Models\Arsip;
 use App\Models\Kategori;
+use App\Services\ArsipSummaryService;
 use App\Services\ArsipSmartSearchService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -227,6 +229,40 @@ class ArsipController extends Controller
         return view('arsip.show', compact('arsip'));
     }
 
+    public function ringkasanAi(Arsip $arsip, ArsipSummaryService $ringkasan): JsonResponse
+    {
+        $this->authorize('view', $arsip);
+
+        try {
+            return response()->json([
+                'success' => true,
+                'summary' => $ringkasan->buatRingkasan($arsip),
+            ]);
+        } catch (\Throwable $e) {
+            $pesan = $e->getMessage();
+
+            if ($this->pesanEkstraksiAman($pesan)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $pesan,
+                ], 422);
+            }
+
+            if (str_starts_with($pesan, 'Gemini gagal membuat ringkasan.')
+                || str_starts_with($pesan, 'Gemini tidak memberikan ringkasan.')) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $pesan,
+                ], 503);
+            }
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Ringkasan dokumen gagal dibuat. Silakan coba lagi nanti.',
+            ], 500);
+        }
+    }
+
     public function edit(Arsip $arsip)
     {
         $this->authorize('update', $arsip);
@@ -360,6 +396,29 @@ class ArsipController extends Controller
                 }
             },
         ];
+    }
+
+    private function pesanEkstraksiAman(string $pesan): bool
+    {
+        foreach ([
+            'Ekstraksi teks saat ini hanya mendukung file PDF.',
+            'File arsip tidak ditemukan.',
+            'File arsip tidak ditemukan pada penyimpanan.',
+            'File arsip gagal diperiksa pada penyimpanan.',
+            'Ukuran file PDF gagal diperiksa.',
+            'Ukuran file PDF melebihi batas 10 MB.',
+            'File arsip gagal dibaca dari penyimpanan.',
+            'File PDF kosong atau tidak dapat dibaca.',
+            'PDF rusak, terkunci, atau gagal diproses.',
+            'PDF tidak memiliki teks yang dapat diekstrak.',
+            'Teks PDF melebihi batas 30.000 karakter untuk proses ringkasan.',
+        ] as $pesanAman) {
+            if (str_starts_with($pesan, $pesanAman)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function pesanFile(): array

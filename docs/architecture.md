@@ -26,6 +26,7 @@ serta aturan penyimpanan file ada di `docs/guidelines/security-and-storage.md`.
 | Autentikasi | `AuthController`, middleware `auth`/`guest`, model `User` |
 | Arsip | `ArsipController`, model `Arsip`, `ArsipPolicy`, `resources/views/arsip` |
 | AI Smart Search | Route terautentikasi dan dibatasi request, `ArsipController`, `ArsipSmartSearchService`, `GeminiService` |
+| AI Document Summary | Route POST terautentikasi dan dibatasi request, `ArsipController`, `ArsipSummaryService`, `DokumenTextExtractor`, `GeminiService` |
 | Favorit | `FavoritController`, relasi `User::pins()` dan `Arsip::dipinOleh()`, tabel `arsip_pin`, `resources/views/favorit` |
 | Kategori dan akun | `KategoriController`, `UserController`, middleware `role:admin` |
 | Sampah | `SampahController`, soft delete `Arsip`, perintah `arsip:bersihkan-sampah` |
@@ -44,6 +45,12 @@ jenis file. Laravel membatasi hasil tersebut dan membangun query arsip melalui
 Eloquent; tanggal kalender dicari pada `tanggal_arsip`, sementara periode
 relatif eksplisit mengalah jika tanggal kalender disebut. Tidak ada metadata
 arsip, isi dokumen, atau file yang dikirim ke Gemini.
+
+AI Document Summary membuat ringkasan hanya saat endpoint POST diminta.
+Controller memeriksa policy `view` sebelum service membaca dokumen. Extractor
+membaca PDF dari disk arsip privat dan hanya teks hasil ekstraksi yang dikirim
+ke Gemini. Ringkasan dikembalikan sebagai JSON tanpa disimpan ke database atau
+file; PDF hasil scan belum didukung karena OCR belum tersedia.
 
 ## Penyimpanan arsip
 
