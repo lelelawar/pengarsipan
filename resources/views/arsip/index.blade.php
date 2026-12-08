@@ -47,6 +47,25 @@
                     <a href="{{ route('arsip.index') }}" class="btn btn-light border" title="Reset filter"><i class="bi bi-x-lg"></i></a>
                 </div>
             </form>
+
+            <hr class="my-3">
+            <form method="POST" action="{{ route('arsip.pencarian-cerdas') }}" class="row g-2 align-items-end">
+                @csrf
+                <div class="col-md-9">
+                    <label for="kalimat-cerdas" class="form-label fw-medium mb-1">Pencarian Cerdas AI</label>
+                    <input id="kalimat-cerdas" type="text" name="kalimat" value="{{ old('kalimat', $pencarianCerdas) }}"
+                           class="form-control @error('kalimat') is-invalid @enderror"
+                           placeholder="Contoh: surat undangan rapat tahun ini" maxlength="500" required>
+                    @error('kalimat') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                    <div class="form-text">Tulis kebutuhan pencarian dengan bahasa sehari-hari.</div>
+                </div>
+                <div class="col-md-3 d-grid">
+                    <button class="btn btn-primary" type="submit"><i class="bi bi-stars me-1"></i> Cari dengan AI</button>
+                </div>
+            </form>
+            @if($pencarianCerdas)
+                <div class="small text-muted mt-2">Hasil pencarian AI untuk: <span class="fw-medium">{{ $pencarianCerdas }}</span></div>
+            @endif
         </div>
     </div>
 

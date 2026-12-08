@@ -5,12 +5,14 @@ namespace App\Http\Controllers;
 use App\Models\ActivityLog;
 use App\Models\Arsip;
 use App\Models\Kategori;
+use App\Services\ArsipSmartSearchService;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class ArsipController extends Controller
 {
@@ -27,6 +29,33 @@ class ArsipController extends Controller
     {
         $this->authorize('viewAny', Arsip::class);
 
+        $parameterCerdas = $request->validate([
+            'smart_query' => ['nullable', 'string', 'max:500'],
+            'smart_keywords' => ['sometimes', 'array', 'max:5'],
+            'smart_keywords.*' => ['required', 'string', 'max:80'],
+            'smart_hari' => ['nullable', 'integer', 'between:1,31'],
+            'smart_bulan' => ['nullable', 'integer', 'between:1,12'],
+            'smart_tahun' => ['nullable', 'integer', 'between:1800,2100'],
+            'smart_kategori' => ['nullable', 'string', 'max:100'],
+            'smart_periode' => ['nullable', Rule::in(['bulan_ini', 'tahun_ini'])],
+            'smart_jenis' => ['nullable', Rule::in(array_keys(Arsip::JENIS))],
+        ], [
+            'smart_query.max' => 'Kalimat pencarian maksimal 500 karakter.',
+            'smart_keywords.*.max' => 'Kata kunci pencarian maksimal 80 karakter.',
+        ]);
+
+        if (($parameterCerdas['smart_hari'] ?? null) !== null
+            && (($parameterCerdas['smart_bulan'] ?? null) === null
+                || !checkdate(
+                    (int) $parameterCerdas['smart_bulan'],
+                    (int) $parameterCerdas['smart_hari'],
+                    (int) ($parameterCerdas['smart_tahun'] ?? 2000)
+                ))) {
+            throw ValidationException::withMessages([
+                'smart_hari' => 'Tanggal pencarian AI tidak valid.',
+            ]);
+        }
+
         $arsips = Arsip::with(['kategori', 'pembuat'])
             ->withExists(['dipinOleh as dipin' => fn ($query) => $query->where('users.id', auth()->id())])
             ->when($request->q, function ($query, $cari) {
@@ -35,6 +64,63 @@ class ArsipController extends Controller
                       ->orWhere('nomor_arsip', 'like', "%{$cari}%");
                 });
             })
+            ->when($parameterCerdas['smart_keywords'] ?? [], function ($query, $kataKunci) {
+                $query->where(function ($cocok) use ($kataKunci) {
+                    foreach ($kataKunci as $kata) {
+                        $cocok->orWhere('judul', 'like', "%{$kata}%")
+                            ->orWhere('nomor_arsip', 'like', "%{$kata}%")
+                            ->orWhereHas('kategori', fn ($kategori) => $kategori
+                                ->where('nama', 'like', "%{$kata}%"));
+                    }
+                });
+            })
+            ->when(($parameterCerdas['smart_hari'] ?? null) !== null, function ($query) use ($parameterCerdas) {
+                if (($parameterCerdas['smart_tahun'] ?? null) !== null) {
+                    $query->whereDate('tanggal_arsip', sprintf(
+                        '%04d-%02d-%02d',
+                        $parameterCerdas['smart_tahun'],
+                        $parameterCerdas['smart_bulan'],
+                        $parameterCerdas['smart_hari']
+                    ));
+                } else {
+                    $query->whereMonth('tanggal_arsip', $parameterCerdas['smart_bulan'])
+                        ->whereDay('tanggal_arsip', $parameterCerdas['smart_hari']);
+                }
+            })
+            ->when(
+                ($parameterCerdas['smart_hari'] ?? null) === null
+                    && ($parameterCerdas['smart_bulan'] ?? null) !== null,
+                function ($query) use ($parameterCerdas) {
+                    $query->whereMonth('tanggal_arsip', $parameterCerdas['smart_bulan']);
+
+                    if (($parameterCerdas['smart_tahun'] ?? null) !== null) {
+                        $query->whereYear('tanggal_arsip', $parameterCerdas['smart_tahun']);
+                    }
+                }
+            )
+            ->when(
+                ($parameterCerdas['smart_hari'] ?? null) === null
+                    && ($parameterCerdas['smart_bulan'] ?? null) === null
+                    && ($parameterCerdas['smart_tahun'] ?? null) !== null,
+                fn ($query) => $query->whereYear('tanggal_arsip', $parameterCerdas['smart_tahun'])
+            )
+            ->when($parameterCerdas['smart_kategori'] ?? null, fn ($query, $kategori) => $query
+                ->whereHas('kategori', fn ($relasi) => $relasi->where('nama', 'like', "%{$kategori}%")))
+            ->when(
+                ($parameterCerdas['smart_bulan'] ?? null) === null
+                    && ($parameterCerdas['smart_hari'] ?? null) === null
+                    && ($parameterCerdas['smart_tahun'] ?? null) === null
+                    ? ($parameterCerdas['smart_periode'] ?? null)
+                    : null,
+                function ($query, $periode) {
+                    $query->whereYear('tanggal_arsip', now()->year);
+
+                    if ($periode === 'bulan_ini') {
+                        $query->whereMonth('tanggal_arsip', now()->month);
+                    }
+                }
+            )
+            ->when($parameterCerdas['smart_jenis'] ?? null, fn ($query, $jenis) => $query->jenis($jenis))
             ->when($request->kategori_id, fn ($query, $id) => $query->where('kategori_id', $id))
             ->when($request->jenis, fn ($query, $jenis) => $query->jenis($jenis))
             ->when($request->periode === 'bulan_ini', fn ($query) => $query
@@ -42,13 +128,47 @@ class ArsipController extends Controller
                 ->whereMonth('created_at', now()->month))
             ->when($request->periode === 'tahun_ini', fn ($query) => $query
                 ->whereYear('created_at', now()->year))
+            ->when(($parameterCerdas['smart_hari'] ?? null) !== null, fn ($query) => $query
+                ->orderByDesc('tanggal_arsip'))
             ->latest() // terbaru diunggah di atas
             ->paginate(10)
             ->withQueryString();
 
         $kategoris = Kategori::orderBy('nama')->get();
+        $pencarianCerdas = $parameterCerdas['smart_query'] ?? null;
 
-        return view('arsip.index', compact('arsips', 'kategoris'));
+        return view('arsip.index', compact('arsips', 'kategoris', 'pencarianCerdas'));
+    }
+
+    public function pencarianCerdas(Request $request, ArsipSmartSearchService $pencarian): \Illuminate\Http\RedirectResponse
+    {
+        $this->authorize('viewAny', Arsip::class);
+
+        $data = $request->validate([
+            'kalimat' => ['required', 'string', 'max:500'],
+        ], [
+            'kalimat.required' => 'Kalimat pencarian wajib diisi.',
+            'kalimat.max' => 'Kalimat pencarian maksimal 500 karakter.',
+        ]);
+
+        try {
+            $parameter = $pencarian->pahami($data['kalimat']);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return back()->withInput()->with('error', 'Pencarian AI sedang tidak tersedia. Coba lagi beberapa saat.');
+        }
+
+        return redirect()->route('arsip.index', [
+            'smart_query' => $data['kalimat'],
+            'smart_keywords' => $parameter['keywords'],
+            'smart_hari' => $parameter['hari'],
+            'smart_bulan' => $parameter['bulan'],
+            'smart_tahun' => $parameter['tahun'],
+            'smart_kategori' => $parameter['kategori'],
+            'smart_periode' => $parameter['periode'],
+            'smart_jenis' => $parameter['jenis'],
+        ]);
     }
 
     public function create()

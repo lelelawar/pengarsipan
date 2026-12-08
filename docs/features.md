@@ -10,6 +10,10 @@ diringkas di `docs/architecture.md`; skema ada di `docs/database.md`.
 - **Arsip:** pengguna login dapat melihat daftar/detail, mengunggah, melihat
   pratinjau, dan mengunduh arsip. Format dan validasi file mengikuti
   `Arsip::JENIS` dan `ArsipController`.
+- **AI Smart Search:** pengguna login dapat mencari arsip dengan kalimat
+  sehari-hari. Gemini hanya menerima kalimat tersebut dan mengembalikan
+  parameter JSON terbatas; Laravel memvalidasinya lalu mencari arsip aktif
+  memakai Eloquent. Metadata arsip dan dokumen tidak dikirim ke Gemini.
 - **Edit arsip:** User hanya dapat mengedit arsip yang dibuatnya sendiri;
   Admin dapat mengedit semua arsip.
 - **Hapus arsip:** hanya Admin. Hapus biasa memindahkan arsip ke Sampah melalui

@@ -24,6 +24,26 @@ php artisan view:clear
 php artisan route:list
 ```
 
+## Uji manual AI Smart Search
+
+1. Login sebagai Admin atau User, buka Daftar Arsip, lalu cari dengan kalimat
+   seperti “surat undangan rapat tahun ini”. Pastikan hasil mengikuti kata
+   kunci/periode yang dipahami dan pagination tetap berfungsi.
+2. Uji “arsip bulan november”, “arsip bulan november 2025”,
+   “surat undangan bulan oktober 2026”, “arsip tahun ini”, dan “arsip bulan
+   ini”. Uji juga “3 November 2026”, “3 November”, dan “29 Februari 2024”.
+   Pastikan pencarian tanggal memakai `tanggal_arsip`, bulan tanpa tahun
+   mencari semua tahun, tanggal spesifik mendapat prioritas, dan tanggal tidak
+   valid seperti “31 April” ditolak.
+3. Ulangi dengan kategori atau jenis file yang memang ada. Pastikan filter
+   pencarian biasa tetap dapat dipakai dan status Pin/Unpin tetap tampil.
+4. Kirim permintaan berulang melebihi batas endpoint; pastikan throttle berlaku.
+5. Uji saat konfigurasi/API Gemini gagal dan saat respons bukan JSON valid;
+   pengguna harus melihat pesan error bahasa Indonesia dan tidak melihat detail
+   internal API.
+6. Periksa request Gemini di log/mock untuk memastikan payload hanya berisi
+   instruksi dan kalimat pencarian, tanpa metadata arsip atau dokumen.
+
 ## Cakupan tes
 
 | File | Cakupan utama |

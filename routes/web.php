@@ -30,6 +30,10 @@ Route::middleware('auth')->group(function () {
     Route::post('arsip/{arsip}/pin', [FavoritController::class, 'pin'])->name('arsip.pin');
     Route::delete('arsip/{arsip}/pin', [FavoritController::class, 'unpin'])->name('arsip.unpin');
 
+    Route::post('arsip/pencarian-cerdas', [ArsipController::class, 'pencarianCerdas'])
+        ->middleware('throttle:5,1')
+        ->name('arsip.pencarian-cerdas');
+
     // Pratinjau dan unduh file (semua user login)
     Route::get('arsip/{arsip}/preview', [ArsipController::class, 'preview'])->name('arsip.preview');
     Route::get('arsip/{arsip}/download', [ArsipController::class, 'download'])->name('arsip.download');

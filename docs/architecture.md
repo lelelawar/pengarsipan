@@ -25,6 +25,7 @@ serta aturan penyimpanan file ada di `docs/guidelines/security-and-storage.md`.
 |---|---|
 | Autentikasi | `AuthController`, middleware `auth`/`guest`, model `User` |
 | Arsip | `ArsipController`, model `Arsip`, `ArsipPolicy`, `resources/views/arsip` |
+| AI Smart Search | Route terautentikasi dan dibatasi request, `ArsipController`, `ArsipSmartSearchService`, `GeminiService` |
 | Favorit | `FavoritController`, relasi `User::pins()` dan `Arsip::dipinOleh()`, tabel `arsip_pin`, `resources/views/favorit` |
 | Kategori dan akun | `KategoriController`, `UserController`, middleware `role:admin` |
 | Sampah | `SampahController`, soft delete `Arsip`, perintah `arsip:bersihkan-sampah` |
@@ -34,6 +35,15 @@ serta aturan penyimpanan file ada di `docs/guidelines/security-and-storage.md`.
 Keputusan proyek saat ini menempatkan logika bisnis di controller dan tidak
 menggunakan service layer. Log perubahan arsip, akun, dan kategori dicatat
 melalui `ActivityLog`; pin/unpin Favorit tidak dicatat.
+
+AI Smart Search adalah pengecualian terarah yang memakai
+`ArsipSmartSearchService` untuk memisahkan interpretasi kalimat dari controller.
+Gemini hanya menerima kalimat pencarian pengguna dan diminta mengembalikan JSON
+berisi kata kunci, hari/bulan/tahun kalender, periode relatif, kategori, dan
+jenis file. Laravel membatasi hasil tersebut dan membangun query arsip melalui
+Eloquent; tanggal kalender dicari pada `tanggal_arsip`, sementara periode
+relatif eksplisit mengalah jika tanggal kalender disebut. Tidak ada metadata
+arsip, isi dokumen, atau file yang dikirim ke Gemini.
 
 ## Penyimpanan arsip
 
