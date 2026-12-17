@@ -49,18 +49,26 @@
             </form>
 
             <hr class="my-3">
-            <form method="POST" action="{{ route('arsip.pencarian-cerdas') }}" class="row g-2 align-items-end">
+            <form method="POST" action="{{ route('arsip.pencarian-cerdas') }}" class="row g-2 align-items-center">
                 @csrf
-                <div class="col-md-9">
+                <div class="col-12">
                     <label for="kalimat-cerdas" class="form-label fw-medium mb-1">Pencarian Cerdas AI</label>
+                </div>
+                <div class="col-md-9">
                     <input id="kalimat-cerdas" type="text" name="kalimat" value="{{ old('kalimat', $pencarianCerdas) }}"
                            class="form-control @error('kalimat') is-invalid @enderror"
                            placeholder="Contoh: surat undangan rapat tahun ini" maxlength="500" required>
-                    @error('kalimat') <div class="invalid-feedback">{{ $message }}</div> @enderror
-                    <div class="form-text">Tulis kebutuhan pencarian dengan bahasa sehari-hari.</div>
                 </div>
                 <div class="col-md-3 d-grid">
-                    <button class="btn btn-primary" type="submit"><i class="bi bi-stars me-1"></i> Cari dengan AI</button>
+                    <button class="btn btn-primary d-inline-flex align-items-center justify-content-center" type="submit">
+                        <i class="bi bi-stars me-1" aria-hidden="true"></i><span>Cari dengan AI</span>
+                    </button>
+                </div>
+                @error('kalimat')
+                    <div class="col-12"><div class="invalid-feedback d-block">{{ $message }}</div></div>
+                @enderror
+                <div class="col-12">
+                    <div class="form-text">Tulis kebutuhan pencarian dengan bahasa sehari-hari.</div>
                 </div>
             </form>
             @if($pencarianCerdas)
